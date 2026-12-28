@@ -84,6 +84,23 @@ The skill includes automatic token refresh:
 # - Returns activity link
 ```
 
+### Coordinate Fix (Magene FIT files)
+
+Magene (迈金) bike computers such as the C706 write GPS coordinates in GCJ-02 (the Chinese
+offset datum). Strava expects WGS-84, so uploading the raw FIT shifts the track by ~500-600 m.
+
+`scripts/strava-upload.sh` therefore runs `scripts/fit_gcj02_fix.py --auto` on every `.fit`
+file before upload: when the recorded coordinates are inside China (73-136E, 18-54N) they are
+converted to WGS-84; every other record field (timestamps, power, heart rate, distance) is
+left untouched and the FIT CRC is recalculated. The converted copy goes to `/tmp/*_wgs84.fit`
+and is what gets uploaded. Non-FIT files and rides outside China upload unchanged.
+
+Manual check (does not upload):
+
+```bash
+python3 scripts/fit_gcj02_fix.py input.fit /tmp/out.fit --auto
+```
+
 ## Workflow
 
 ### Step 1: Detect Fitness File

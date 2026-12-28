@@ -64,10 +64,26 @@ upload_to_strava() {
     
     log "Starting upload: $file_path (format: $data_type)"
     
+    # Magene (迈金) bike computers write GCJ-02 coordinates into FIT files;
+    # uploaded as-is Strava shows the track shifted by several hundred meters.
+    # Convert to WGS-84 before upload (--auto only converts when coords are in China).
+    local upload_path="$file_path"
+    if [ "$data_type" = "fit" ] && [ -f "$(dirname "$0")/fit_gcj02_fix.py" ]; then
+        local fixed_file="/tmp/$(basename "${file_path%.*}")_wgs84.fit"
+        local fix_out
+        fix_out=$(python3 "$(dirname "$0")/fit_gcj02_fix.py" "$file_path" "$fixed_file" --auto 2>&1)
+        if [ $? -eq 0 ]; then
+            log "GCJ-02 -> WGS-84 coordinate fix: $fix_out"
+            upload_path="$fixed_file"
+        else
+            log "Coordinate fix skipped: $(echo "$fix_out" | head -1)"
+        fi
+    fi
+
     # Build upload command - only required parameters
     local curl_cmd="curl -s -X POST https://www.strava.com/api/v3/uploads"
     curl_cmd="$curl_cmd -H 'Authorization: Bearer $access_token'"
-    curl_cmd="$curl_cmd -F 'file=@$file_path'"
+    curl_cmd="$curl_cmd -F 'file=@$upload_path'"
     curl_cmd="$curl_cmd -F 'data_type=$data_type'"
     # Note: Not passing activity_type or other parameters, Strava auto-detects
     
